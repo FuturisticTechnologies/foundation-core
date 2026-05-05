@@ -46,3 +46,6 @@ expect 1 "edited applied revision is refused" "$GUARD" backend/app/db/migrations
 expect 2 "missing base ref fails closed" env BASE_REF=origin/nope "$GUARD" backend/app/db/migrations/versions/0001_a.py
 
 exit "$fail"
+
+
+
