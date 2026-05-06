@@ -54,8 +54,12 @@ frontend-test: ## Run frontend unit tests
 frontend-lint: ## No frontend linter is configured yet
 	@echo "No frontend linter is configured; CI runs the unit tests and a production build."
 
+migrations-check: ## Refuse edits to Alembic revisions already on origin/main (SNOV-333)
+	@changed=$$(git diff --name-only origin/main...HEAD -- backend/app/db/migrations/versions); \
+	if [ -z "$$changed" ]; then echo "No migration files changed."; else scripts/check-migrations.sh $$changed; fi
+
 # ---------- Aggregate ----------
-lint: backend-lint frontend-lint ## Lint everything
+lint: backend-lint frontend-lint migrations-check ## Lint everything
 
 test: backend-test frontend-test ## Test everything
 
