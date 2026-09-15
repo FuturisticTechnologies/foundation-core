@@ -1,8 +1,11 @@
 """Liveness + meta endpoint smoke tests."""
 from __future__ import annotations
 
+import pytest
 from app.core.openapi import OPENAPI_TAGS, SERVICE_TITLE
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def test_root(client: TestClient) -> None:
@@ -70,3 +73,27 @@ def test_openapi_document_identifies_this_service(client: TestClient) -> None:
             for operation in path.values()
             for tag in operation.get("tags", [])}
     assert used <= documented, f"undocumented tags: {sorted(used - documented)}"
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        OperationalError("SELECT 1", {}, Exception("server closed the connection")),
+        # asyncpg raises a bare OSError when nothing is listening on the port.
+        ConnectionRefusedError("connection refused"),
+    ],
+    ids=["driver-error", "connection-refused"],
+)
+def test_ready_probe_reports_503_when_database_is_unreachable(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: Exception,
+) -> None:
+    async def unreachable(*_args: object, **_kwargs: object) -> None:
+        raise failure
+
+    monkeypatch.setattr(AsyncSession, "execute", unreachable)
+
+    response = client.get("/api/v1/health/ready")
+    assert response.status_code == 503
+    assert response.json() == {"status": "not_ready", "database": "unavailable"}
