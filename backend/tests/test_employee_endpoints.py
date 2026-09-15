@@ -86,3 +86,15 @@ def test_duplicate_employee_is_a_conflict(client: TestClient) -> None:
         response = client.post("/api/v1/employees", json=duplicate)
         assert response.status_code == 409, response.text
         assert response.json() == {"detail": "Employee already exists"}
+
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=-1", "limit=501", "offset=-1"])
+def test_list_employees_rejects_out_of_range_paging(client: TestClient, query: str) -> None:
+    response = client.get(f"/api/v1/employees?{query}")
+    assert response.status_code == 422, response.text
+
+
+def test_list_employees_accepts_paging_at_the_bounds(client: TestClient) -> None:
+    for query in ("limit=1", "limit=500&offset=0"):
+        response = client.get(f"/api/v1/employees?{query}")
+        assert response.status_code == 200, (query, response.text)
