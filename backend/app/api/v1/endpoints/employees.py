@@ -10,6 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -37,7 +38,15 @@ async def create_employee(
 ) -> EmployeeRead:
     employee = Employee(**payload.model_dump())
     db.add(employee)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        # Email and NI number are both unique; either one already on file.
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Employee already exists",
+        ) from exc
     await db.refresh(employee)
     return EmployeeRead.model_validate(employee)
 

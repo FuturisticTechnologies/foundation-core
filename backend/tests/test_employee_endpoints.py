@@ -72,3 +72,17 @@ def test_create_employee_persists_validated_record(client: TestClient) -> None:
     fetched = client.get(f"/api/v1/employees/{created_body['id']}")
     assert fetched.status_code == 200
     assert fetched.json()["email"] == payload["email"]
+
+
+def test_duplicate_employee_is_a_conflict(client: TestClient) -> None:
+    original = _employee_payload()
+    assert client.post("/api/v1/employees", json=original).status_code == 201
+
+    same_email = _employee_payload() | {"email": original["email"]}
+    same_ni = _employee_payload() | {
+        "national_insurance_number": original["national_insurance_number"],
+    }
+    for duplicate in (same_email, same_ni):
+        response = client.post("/api/v1/employees", json=duplicate)
+        assert response.status_code == 409, response.text
+        assert response.json() == {"detail": "Employee already exists"}
