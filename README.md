@@ -283,8 +283,8 @@ npm test -- --watch=false --browsers=ChromeHeadless    # non-blocking in CI; nee
 npm run build -- --configuration production           # blocking
 ```
 
-There is no lint target yet: `npm run lint` fails with
-`Cannot find "lint" target for the specified project`.
+No frontend linter is configured (there is no ESLint), so there is no
+`npm run lint`. `make frontend-lint` only says so.
 
 **Security scans** — `ci-security.yml`, report-only in M1:
 
@@ -363,15 +363,14 @@ make backend-sh    # shell into the backend container
 make backend-test  # run backend tests
 make frontend-sh   # shell into the frontend container
 make migrate       # alembic upgrade head
-make lint          # backend + frontend lint
+make lint          # ruff + mypy (non-blocking); no frontend linter yet
 ```
 
 `make` is not bundled with Git for Windows; each target is one `docker compose`
-command you can run directly (see the `Makefile`). `make frontend-lint` and
-`make lint` currently fail because the frontend has no lint target,
-`make backend-lint` fails on the mypy errors that CI does not block on, and
-`make frontend-test` needs Chrome, which the `node:24-alpine` frontend image
-does not include.
+command you can run directly (see the `Makefile`). `make backend-lint` runs
+ruff, then mypy without failing on its errors, as CI does. `make frontend-lint`
+only reports that no frontend linter is configured. `make frontend-test` needs
+Chrome, which the `node:24-alpine` frontend image does not include.
 
 ---
 
