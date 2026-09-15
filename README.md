@@ -107,10 +107,10 @@ matter:
 | `POSTGRES_PORT`, `REDIS_PORT`, `BACKEND_PORT`, `FRONTEND_PORT` | `5432`, `6379`, `8000`, `4200` | Host ports Compose publishes (root `.env` only) |
 | `HMRC_CLIENT_ID` / `HMRC_CLIENT_SECRET` | empty | Not needed locally. Real credentials come from the vault — never put them in `.env` |
 
-The frontend has no env file. The API URL used by `npm start` is set in
+The frontend has no env file and reads no environment variables. The API URL
+used by `npm start` is set in
 `frontend/src/environments/environment.development.ts`
-(`http://127.0.0.1:8000/api/v1`); `FRONTEND_API_BASE_URL` is passed to the
-container but the Angular app does not read it.
+(`http://127.0.0.1:8000/api/v1`).
 
 ### 4. Run locally
 
@@ -260,10 +260,20 @@ alembic upgrade head     # blocking; needs Postgres
 pytest                   # blocking
 ```
 
-CI runs `pytest` against a Postgres 16 service. Locally the tests use whatever
-`backend/.env` points at — the Compose Postgres (as CI does) or the SQLite URLs
-above. With no reachable database, the tests that start the app fail with
-`ConnectionRefusedError`. Inside Compose, run `docker compose exec backend pytest -q`.
+`tests/conftest.py` points the tests at a throwaway SQLite file in your temp
+directory unless `DATABASE_URL` and `DATABASE_URL_SYNC` are already set in the
+environment, so `pytest` needs no database whatever `backend/.env` says. CI sets
+both to its Postgres 16 service. To do the same, point them at a freshly
+migrated Postgres (for example, the Compose one after `docker compose down -v`):
+
+```powershell
+$env:DATABASE_URL = 'postgresql+asyncpg://payroll:payroll_dev_pwd@localhost:5432/payroll'
+$env:DATABASE_URL_SYNC = 'postgresql+psycopg2://payroll:payroll_dev_pwd@localhost:5432/payroll'
+pytest
+```
+
+In Git Bash, macOS or Linux use `export DATABASE_URL=...` instead. Inside
+Compose, run `docker compose exec backend pytest -q`.
 
 **Frontend** — `ci-frontend.yml`, Node 20, from `frontend/`:
 
@@ -273,8 +283,8 @@ npm test -- --watch=false --browsers=ChromeHeadless    # non-blocking in CI; nee
 npm run build -- --configuration production           # blocking
 ```
 
-There is no lint target yet: `npm run lint` fails with
-`Cannot find "lint" target for the specified project`.
+No frontend linter is configured (there is no ESLint), so there is no
+`npm run lint`. `make frontend-lint` only says so.
 
 **Security scans** — `ci-security.yml`, report-only in M1:
 
@@ -308,9 +318,11 @@ npm audit --audit-level=high           # from frontend/
   Allow local scripts once with
   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or skip activation and
   run `.venv\Scripts\python.exe -m uvicorn app.main:app --reload`.
-- **The native backend exits at startup with `ConnectionRefusedError`.** It
-  cannot reach the Postgres in `backend/.env` and does not fall back to
-  anything. Start `docker compose up -d postgres`, or switch to the SQLite URLs.
+- **`/api/v1/health/ready` returns 503 and the backend logs
+  `database.init_skipped`.** It cannot reach the Postgres in `backend/.env`. It
+  still starts and `/api/v1/health` answers, but it does not fall back to
+  anything and skips the admin seed. Start `docker compose up -d postgres`, or
+  switch to the SQLite URLs, then restart the backend.
 - **The admin login returns 401 on Postgres.** The backend started before the
   tables existed, so the admin seed was skipped. Run `alembic upgrade head`
   and restart the backend.
@@ -351,15 +363,14 @@ make backend-sh    # shell into the backend container
 make backend-test  # run backend tests
 make frontend-sh   # shell into the frontend container
 make migrate       # alembic upgrade head
-make lint          # backend + frontend lint
+make lint          # ruff + mypy (non-blocking); no frontend linter yet
 ```
 
 `make` is not bundled with Git for Windows; each target is one `docker compose`
-command you can run directly (see the `Makefile`). `make frontend-lint` and
-`make lint` currently fail because the frontend has no lint target,
-`make backend-lint` fails on the mypy errors that CI does not block on, and
-`make frontend-test` needs Chrome, which the `node:24-alpine` frontend image
-does not include.
+command you can run directly (see the `Makefile`). `make backend-lint` runs
+ruff, then mypy without failing on its errors, as CI does. `make frontend-lint`
+only reports that no frontend linter is configured. `make frontend-test` needs
+Chrome, which the `node:24-alpine` frontend image does not include.
 
 ---
 
