@@ -260,10 +260,20 @@ alembic upgrade head     # blocking; needs Postgres
 pytest                   # blocking
 ```
 
-CI runs `pytest` against a Postgres 16 service. Locally the tests use whatever
-`backend/.env` points at — the Compose Postgres (as CI does) or the SQLite URLs
-above. With no reachable database, the tests that start the app fail with
-`ConnectionRefusedError`. Inside Compose, run `docker compose exec backend pytest -q`.
+`tests/conftest.py` points the tests at a throwaway SQLite file in your temp
+directory unless `DATABASE_URL` and `DATABASE_URL_SYNC` are already set in the
+environment, so `pytest` needs no database whatever `backend/.env` says. CI sets
+both to its Postgres 16 service. To do the same, point them at a freshly
+migrated Postgres (for example, the Compose one after `docker compose down -v`):
+
+```powershell
+$env:DATABASE_URL = 'postgresql+asyncpg://payroll:payroll_dev_pwd@localhost:5432/payroll'
+$env:DATABASE_URL_SYNC = 'postgresql+psycopg2://payroll:payroll_dev_pwd@localhost:5432/payroll'
+pytest
+```
+
+In Git Bash, macOS or Linux use `export DATABASE_URL=...` instead. Inside
+Compose, run `docker compose exec backend pytest -q`.
 
 **Frontend** — `ci-frontend.yml`, Node 20, from `frontend/`:
 
