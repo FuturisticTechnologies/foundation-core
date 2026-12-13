@@ -1,0 +1,22 @@
+name: Migration guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Refuse edits to applied Alembic revisions
+        run: |
+          git fetch --no-tags origin main
+          make migrations-check
