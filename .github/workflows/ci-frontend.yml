@@ -43,7 +43,7 @@ jobs:
         run: npm ci
 
       - name: Unit tests (headless)
-        run: npm test -- --watch=false --browsers=ChromeHeadless || true
+          run: npm test -- --watch=false --browsers=ChromeHeadless || true  # non-blocking on Milestone 1; strict gate from M<n>
         # Non-blocking until Chrome is preinstalled on the runner in M2.
 
       - name: Production build

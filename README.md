@@ -374,6 +374,18 @@ Chrome, which the `node:24-alpine` frontend image does not include.
 
 ---
 
+###  Core payroll capabilities
+
+| Capability | Description |
+|---|---|
+| Employee payroll processing | Monthly and weekly pay cycles |
+| PAYE calculations | Income tax per HMRC tax tables and tax codes |
+| National Insurance | NI categories A–X, Class 1 primary/secondary |
+| Pension auto-enrolment | UK-compliant schemes (NEST, People's Pension, etc.) |
+| Statutory payments | SSP (Sick), SMP (Maternity), SPP (Paternity) |
+| Tax codes & allowances | 1257L, BR, D0, D1, NT, K-codes, emergency codes |
+| Payslip generation | Digital payslips, downloadable PDF |
+| Deductions & adjustments | Pre-tax and post-tax, loans, advances, court orders |
 ## Compliance & security
 
 - **HMRC**: PAYE, NI, RTI (FPS/EPS), P60, P45, tax code handling — see
